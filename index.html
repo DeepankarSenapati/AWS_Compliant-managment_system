@@ -44,7 +44,7 @@
             const formObject = Object.fromEntries(formData.entries());
 
             try {
-                const response = await fetch('/submit-complaint', {
+                const response = await fetch('http://65.2.69.34:1337/submit-complaint', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json'
