@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>Complaint Dashboard</title>
+    <link rel="stylesheet" type="text/css" href="main.css" />
+    <style>
+        body { max-width: 960px; margin: 24px auto; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; }
+        header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+        .card { border: 1px solid #ddd; border-radius: 8px; padding: 16px; }
+        .row { display: flex; gap: 16px; flex-wrap: wrap; }
+        .col { flex: 1 1 420px; }
+        .muted { color: #666; font-size: 12px; }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            const ctx = document.getElementById('pie').getContext('2d');
+            const chart = new Chart(ctx, {
+                type: 'pie',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Complaints by Type',
+                        data: [],
+                        backgroundColor: [
+                            '#4e79a7', '#f28e2b', '#e15759', '#76b7b2', '#59a14f', '#edc949', '#af7aa1', '#ff9da7', '#9c755f', '#bab0ab'
+                        ]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { position: 'bottom' }
+                    }
+                }
+            });
+
+            async function loadInitial() {
+                const resp = await fetch('/stats/complaints-by-type', { credentials: 'same-origin' });
+                if (!resp.ok) return;
+                const json = await resp.json();
+                applyCounts(json.counts || {});
+            }
+
+            function applyCounts(counts) {
+                const labels = Object.keys(counts).sort();
+                const data = labels.map(k => counts[k]);
+                chart.data.labels = labels;
+                chart.data.datasets[0].data = data;
+                chart.update();
+                const total = data.reduce((a, b) => a + b, 0);
+                document.getElementById('total').textContent = String(total);
+                document.getElementById('updatedAt').textContent = new Date().toLocaleString();
+            }
+
+            function subscribe() {
+                const ev = new EventSource('/events');
+                ev.onmessage = (e) => {
+                    try {
+                        const payload = JSON.parse(e.data);
+                        if (payload && payload.type === 'complaint_counts') {
+                            applyCounts(payload.counts || {});
+                        }
+                    } catch (_) {}
+                };
+                ev.onerror = () => {
+                    // Auto-reconnect handled by EventSource; nothing else required
+                };
+            }
+
+            await loadInitial();
+            subscribe();
+        });
+    </script>
+    
+</head>
+<body>
+    <header>
+        <h2>Complaints Dashboard</h2>
+        <nav>
+            <a href="/main">Submit Complaint</a>
+        </nav>
+    </header>
+    <div class="row">
+        <div class="col">
+            <div class="card">
+                <canvas id="pie" width="460" height="460"></canvas>
+                <div class="muted">Real-time updates on new complaints.</div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="card">
+                <h3>Summary</h3>
+                <p>Total complaints: <strong id="total">0</strong></p>
+                <p class="muted">Last updated: <span id="updatedAt">-</span></p>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
+
+
